@@ -732,6 +732,27 @@ class MiscTest(unittest.TestCase):
                                 bad.append(f"{n}:{i}")
         self.assertEqual(bad, [])
 
+    def test_no_umask_change_at_runtime(self):
+        """os.umask change le masque de TOUT le processus : un fichier créé entre-temps par un autre fil
+        serait créé avec lui. Seul `engine._read_umask` l'appelle, une fois à l'import : lire `engine.UMASK`."""
+        import ast
+        root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "odysseus")
+        bad = []
+        for d, _dirs, files in os.walk(root):
+            for n in files:
+                if n.endswith(".py"):
+                    tree = ast.parse(open(os.path.join(d, n), encoding="utf-8").read())
+                    is_umask = lambda c: (isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+                                          and c.func.attr == "umask" and getattr(c.func.value, "id", "") == "os")
+                    allowed = set()
+                    if os.path.join(d, n) == os.path.join(root, "backend", "engine.py"):
+                        # les deux appels de _read_umask (lire, puis remettre) : exemptés par leur fonction
+                        allowed = {id(c) for f in ast.walk(tree)
+                                   if isinstance(f, ast.FunctionDef) and f.name == "_read_umask"
+                                   for c in ast.walk(f) if is_umask(c)}
+                    bad += [f"{n}:{c.lineno}" for c in ast.walk(tree) if is_umask(c) and id(c) not in allowed]
+        self.assertEqual(bad, [])
+
     def test_7z_error_on_next_line(self):
         """« System ERROR: » / « Error: » suivis de la raison à la ligne suivante : message non vide."""
         from odysseus.backend.engine import ToolError, raise_for_7z

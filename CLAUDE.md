@@ -896,7 +896,9 @@ fenêtre de recherche dans le contenu.
   des fichiers inclus… » (`chmod_tree` : dossier + contenu, fichiers r/w seulement — l'exécution reste —,
   dossiers rwx, valeurs proposées d'après l'umask, liens jamais suivis ni modifiés). Ne recalculer que
   la catégorie modifiée (tout recalculer changeait les autres catégories), jamais de chmod / chown à
-  travers un lien.
+  travers un lien. L'umask se lit par `engine.UMASK` : jamais `os.umask(0)` pendant l'exécution, il
+  change le masque de tout le processus et un fichier créé entre-temps par un autre fil serait ouvert
+  à tous (`MiscTest.test_no_umask_change_at_runtime`).
 - Lots de métadonnées (`write_tags`, `write_photo_meta`) : renseigner `job.partial` avant la boucle
   pour que Ctrl+Z après interruption retrouve les versions déjà gardées ou les copies photo créées.
   Sinon il défait l’opération précédente (`undo_audit_cases.test_cancelled_metadata_stays_undoable`).

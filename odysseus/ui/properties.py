@@ -13,7 +13,7 @@ import time
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from ..backend import fileinfo, fileops, folder_colors, scanner
-from ..backend.engine import human_size
+from ..backend.engine import UMASK, human_size
 from ..i18n import ntr, tr
 from . import icons
 from .common import DialogWindow, combo_row, dialog_shell, shown, toast
@@ -533,8 +533,7 @@ class PropertiesDialog(DialogWindow):
                                             540, 560)
         action.set_use_underline(True)
         dialog.set_transient_for(self)
-        umask = os.umask(0)                              # valeurs proposées : celles d'un élément neuf
-        os.umask(umask)
+        umask = UMASK                                    # valeurs proposées : celles d'un élément neuf
         rows = {}
         for kind, title, choices, default in (("files", tr("Fichiers"), file_choices(), 0o666 & ~umask),
                                               ("dirs", tr("Dossiers"), folder_choices(), 0o777 & ~umask)):
