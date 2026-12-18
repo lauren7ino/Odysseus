@@ -461,6 +461,10 @@ PDF sur place : prendre l’empreinte de l’original avant lecture (cible réel
 taille, mtime et ctime en ns). La revérifier dans `_finish` avant de remplacer la cible initiale,
 sinon une sauvegarde concurrente ou la nouvelle cible d’un lien peut être écrasée. Ce contrôle
 ne rend pas la vérification et le renommage atomiques. Test dans `tests/test_tools_audit.py`.
+PDF : `pdf._finish` force le fichier temporaire sur le disque (`keep._fsync`) avant de le poser, puis le
+dossier de la pose (`fileops._fsync_dir`, celui de la cible réelle quand le chemin est un lien), sinon une
+coupure de courant peut laisser un PDF vide. Garder la synchronisation du fichier AVANT le remplacement.
+Voir `test_pdf_synced_before_and_after_replacing` et `test_pdf_kept_when_sync_fails`.
 
 Audit « Mister Audit » (novembre 2026, 5 agents : réseau, recherche / renommage, propriétés / sécurité, archives,
 fenêtres / D-Bus ; corrigé, tests `Audit3ArchiveTest`, `SearchAudit2026Test`, `test_perm_audit`, `nas_releve`) :

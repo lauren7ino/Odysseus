@@ -182,17 +182,21 @@ def _tmp_near(dst: str, original: Optional[Original] = None) -> str:
 
 def _finish(job: Job, tmp: str, dst: str, original: Optional[Original] = None) -> str:
     """Remplace uniquement l’original attendu. Pour une nouvelle sortie, renvoie le nom libre obtenu."""
+    from . import fileops, keep
     normal_mode(tmp, like=original.target if original else None)
+    keep._fsync(tmp)            # sur le disque avant de remplacer : une coupure ne doit pas laisser un PDF vide
     if original:
         # Un autre logiciel a pu enregistrer le PDF, ou le lien changer de cible.
         if _original(dst, dst) != original:
             raise ToolError(f"{os.path.basename(dst)} : " + tr("Modifié depuis : laissé tel quel"))
         job.check_cancel()
         os.replace(tmp, original.target)
+        fileops._fsync_dir(os.path.dirname(tmp))        # le dossier de la cible, pas celui du lien
         return dst
-    from .fileops import place_new
     job.check_cancel()
-    return place_new(tmp, dst)
+    final = fileops.place_new(tmp, dst)
+    fileops._fsync_dir(os.path.dirname(tmp))
+    return final
 
 
 def _run(job: Job, argv: list[str], label: str = "", total_pages: int = 0, base=(0.0, 1.0)) -> str:

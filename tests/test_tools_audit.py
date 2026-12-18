@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from odysseus.backend import debpkg, images, media, pdf, playlist, tools  # noqa: E402
+from odysseus.backend import debpkg, fileops, images, keep, media, pdf, playlist, tools  # noqa: E402
 from odysseus.backend.engine import Job  # noqa: E402
 
 
@@ -100,6 +100,73 @@ class ToolsAuditTest(unittest.TestCase):
                     self.assertEqual(src.read_bytes(), saved)
                 self.assertEqual(job.state, "failed")
                 self.assertFalse(list(Path(folder).glob(".odysseus-*")))
+
+    def test_pdf_synced_before_and_after_replacing(self):
+        """PDF produit : le fichier est forcé sur le disque avant la pose, le dossier de la pose après."""
+        events = []
+        real = os.path.join(self.d, "real")
+        os.makedirs(real)
+        src = os.path.join(real, "d.pdf")
+        link = os.path.join(self.d, "lien.pdf")
+        Path(src).write_bytes(b"original")
+        os.symlink(src, link)
+        fsync, fsync_dir, replace, place_new = keep._fsync, fileops._fsync_dir, os.replace, fileops.place_new
+
+        def produce(job, argv):
+            Path(argv[-1]).write_bytes(b"resultat")
+
+        def log_fsync(path):
+            events.append(("fichier", os.path.dirname(path)))
+            fsync(path)
+
+        def log_fsync_dir(folder):
+            events.append(("dossier", folder))
+            fsync_dir(folder)
+
+        def log_replace(old, new):
+            if os.path.basename(old).startswith(".odysseus-"):
+                events.append(("remplacement", os.path.dirname(new)))
+            replace(old, new)
+
+        def log_place_new(tmp, dst):
+            events.append(("pose", os.path.dirname(dst)))
+            return place_new(tmp, dst)
+
+        with mock.patch.object(pdf, "page_count", return_value=3), \
+                mock.patch.object(pdf, "qpdf", return_value="qpdf"), \
+                mock.patch.object(pdf, "_run", side_effect=produce), \
+                mock.patch.object(keep, "_fsync", log_fsync), \
+                mock.patch.object(fileops, "_fsync_dir", log_fsync_dir), \
+                mock.patch.object(os, "replace", log_replace), \
+                mock.patch.object(fileops, "place_new", log_place_new):
+            # En place par un lien : le fichier temporaire est dans le dossier de la cible, pas celui du lien.
+            for case, dst, step, folder in (("en place par un lien", link, "remplacement", real),
+                                            ("nouvelle sortie", os.path.join(self.d, "copie.pdf"), "pose", self.d)):
+                with self.subTest(case=case):
+                    events.clear()
+                    run(lambda j: pdf.delete_pages(j, link, "2", dst))
+                    folder = os.path.realpath(folder)
+                    self.assertEqual(events, [("fichier", folder), (step, folder), ("dossier", folder)])
+
+    def test_pdf_kept_when_sync_fails(self):
+        """Écriture sur le disque impossible : l'original reste tel quel, sans fichier temporaire."""
+        src = os.path.join(self.d, "d.pdf")
+        Path(src).write_bytes(b"original")
+
+        def produce(job, argv):
+            Path(argv[-1]).write_bytes(b"resultat")
+
+        def fail(path):
+            raise OSError("disque plein")               # l'échec arrive avant la pose
+
+        with mock.patch.object(pdf, "page_count", return_value=3), \
+                mock.patch.object(pdf, "qpdf", return_value="qpdf"), \
+                mock.patch.object(pdf, "_run", side_effect=produce), \
+                mock.patch.object(keep, "_fsync", fail):
+            job = Job("test", lambda j: pdf.delete_pages(j, src, "2", src)).run_sync()
+        self.assertEqual(job.state, "failed")
+        self.assertEqual(Path(src).read_bytes(), b"original")
+        self.assertEqual(os.listdir(self.d), ["d.pdf"])
 
     @unittest.skipUnless(images.tool(), "ImageMagick")
     def test_imagemagick_percent_names(self):
