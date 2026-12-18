@@ -559,8 +559,12 @@ Audit « rendu » (décembre 2026, 5 agents : menus, CSS / thème, fenêtres, vu
   Voir les tests `same_second` de `tests/test_system_thumbnails.py`.
   Colonnes : Ctrl+H
   sur une colonne > 2000 éléments perdait la sélection (`MillerColumn._on_reset`), clic droit par `index_of`
-  (un Entry par ligne sinon). `Pane.scroll_to` résolu au moment de l'idle. Colonnes facultatives masquées
-  seulement en DOUBLE panneau (`ListView._in_dual`) : en ×2, une colonne cochée restait invisible.
+  (un Entry par ligne sinon). `Pane.scroll_to` résolu au moment de l'idle.
+  Colonnes : la dernière reste entièrement visible après une sélection (`_scroll_end` au repos, puis
+  120 ms plus tard : la largeur de la nouvelle colonne n'est connue qu'après la mise en page) ou un retour
+  à un dossier déjà affiché. Voir `colonnes_defilent_vers_la_derniere`.
+  Colonnes facultatives masquées seulement en DOUBLE panneau (`ListView._in_dual`) : en ×2, une colonne
+  cochée restait invisible.
 - Menus : `Gtk.MenuButton.set_menu_model` recrée le popover à chaque fois ; fermé souris dessus puis rouvert au
   clavier → « gdk_surface_get_device_position: assertion GDK_IS_SURFACE » (famille du plantage connu) →
   `common.rebuilt_menu` (UN popover, modèle remplacé à l'ouverture, menu fermé) : menu principal, « ⋮ » de la barre

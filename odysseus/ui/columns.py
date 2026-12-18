@@ -225,6 +225,7 @@ class MillerView(Gtk.ScrolledWindow):
                 self._truncate_after(c)
                 c.selection.unselect_all()
                 self.set_focused(c)
+                GLib.idle_add(self._scroll_end)
                 return
         chain = [path]
         p = path
@@ -302,6 +303,7 @@ class MillerView(Gtk.ScrolledWindow):
         if rec is not None and rec.is_dir and rec.path:
             self._append(rec.path)
             GLib.idle_add(self._scroll_end)
+            GLib.timeout_add(120, self._scroll_end)    # Largeur connue seulement après la mise en page.
             self.pane.columns_location(rec.path)
         else:
             self.pane.columns_location(column.path)

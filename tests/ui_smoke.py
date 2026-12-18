@@ -225,6 +225,54 @@ def bouton_colonnes(win):
 
 
 @step
+def colonnes_defilent_vers_la_derniere(win):
+    """Vue en colonnes comme le Finder : après chaque navigation, la dernière colonne est entièrement
+    visible (le défilement visait l'ancienne largeur de la chaîne : la nouvelle colonne restait cachée)."""
+    p = win.pane
+    root = tempfile.mkdtemp(dir=D, prefix="colonnes ")
+    names = [f"n{i}" for i in range(8)]
+    deep = os.path.join(root, *names)
+    os.makedirs(deep)
+
+    def visible(m, col):
+        ok, b = col.compute_bounds(m)
+        return ok and col.get_mapped() and b.get_x() >= -1 and b.get_x() + b.get_width() <= m.get_width() + 1
+
+    p.open(root)
+    yield Wait(5, until=lambda: not p.model.loading)
+    p.set_view_mode("columns")
+    m = p.miller
+    adj = m.get_hadjustment()
+    yield Wait(5, until=lambda: m.columns and m.columns[-1].path == root and not m.columns[-1].model.loading)
+    hidden = []
+    for name in names:                         # Un dossier sélectionné après l'autre.
+        col = m.columns[-1]
+        yield Wait(5, until=lambda: col.model.find_name(name) >= 0)
+        col.select_name(name)
+        yield Wait(5, until=lambda: m.columns[-1].path == os.path.join(col.path, name))
+        last = m.columns[-1]
+        yield Wait(1.5, until=lambda: visible(m, last))
+        if not visible(m, last):
+            hidden.append(f"{len(m.columns)} colonnes, défilement {adj.get_value():.0f} "
+                          f"sur {adj.get_upper():.0f}")
+    check(not hidden, f"colonnes : la dernière colonne est visible ({hidden[:1] or 'à chaque sélection'})")
+
+    # Chaîne ramenée à gauche, puis retour à un dossier déjà affiché (barre de chemin, Précédent).
+    adj.set_value(0)
+    target = m.columns[7].path
+    p.open(target)
+    yield Wait(5, until=lambda: m.columns[-1].path == target)
+    yield Wait(1.5, until=lambda: visible(m, m.columns[-1]))
+    check(visible(m, m.columns[-1]),
+          f"colonnes : retour à un dossier déjà affiché, visible (défilement {adj.get_value():.0f})")
+    p.set_view_mode("list")
+    p.open(D)
+    yield Wait(5, until=lambda: not p.model.loading)
+    shutil.rmtree(root)                    # Les étapes suivantes comptent sur le contenu de D.
+    yield Wait(5, until=lambda: all(not r.name.startswith("colonnes ") for r in p.model.items))
+
+
+@step
 def tri(win):
     win.activate_action("win.sort-by", GLib.Variant.new_string("size"))
     yield pump(0.2)
