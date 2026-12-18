@@ -974,8 +974,10 @@ fenêtre de recherche dans le contenu.
   Quand le lot renomme un dossier et son sous-dossier, chaque étoile suit uniquement la source
   la plus précise. Les destinations du lot sont déjà finales. Sinon une seconde étoile reste dans
   la base au nom ancien du sous-dossier et peut marquer un futur homonyme. Vérifier les URI en
-  base, même celles des chemins absents (`StarredTest.test_star_nested_rename`). Testé :
-  `StarredTest` (autre processus = Nautilus), étape `favoris` d'ui_smoke, vrai clic sur l'étoile
+  base, même celles des chemins absents (`StarredTest.test_star_nested_rename`).
+  `Pane.open("starred:///")` (adresse saisie, emplacement restauré) ouvre le dossier personnel quand les
+  Favoris sont coupés ou leur moteur absent : jamais une page vide qu'aucune entrée de la barre latérale ne montre. Testé :
+  `StarredTest` (autre processus = Nautilus), étapes `favoris` et `favoris_hors_fonction` d'ui_smoke, vrai clic sur l'étoile
   (`star_steps` d'ui_mouse).
 - « Colonnes visibles… » (menu des vues, `win.visible-columns`) = sélecteur de Nautilus 46
   (`ui/column_chooser.py`) : Nom en tête, poignée (glisser la ligne), interrupteur, menu « Déplacer vers le

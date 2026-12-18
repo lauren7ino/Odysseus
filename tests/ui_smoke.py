@@ -3620,6 +3620,38 @@ def favoris(win):
 
 
 @step
+def favoris_hors_fonction(win):
+    """« starred:/// » saisi ou restauré alors que les Favoris sont coupés, ou leur moteur absent : dossier personnel."""
+    from odysseus import features
+    from odysseus.backend import starred
+    p = win.pane
+    home = os.path.expanduser("~")
+    was, real = features.enabled("starred"), starred.available
+    try:
+        features.set_enabled("starred", False)
+        p.open(starred.URI)
+        yield Wait(5, until=lambda: not p.model.loading)
+        check(p.mode == "fs" and p.location == home, "Favoris coupés : « starred:/// » ouvre le dossier personnel")
+        features.set_enabled("starred", True)
+        starred.available = lambda: False               # moteur absent, comme sans TinySPARQL
+        p.open(starred.URI)
+        yield Wait(5, until=lambda: not p.model.loading)
+        check(p.mode == "fs" and p.location == home, "Favoris sans moteur : « starred:/// » ouvre le dossier personnel")
+        starred.available = real
+        if real():
+            p.open(starred.URI)
+            yield pump(0.3)
+            check(p.mode == "starred", "Favoris actifs : la page « Favoris » s'ouvre toujours")
+        else:
+            log.append("favoris_hors_fonction : TinySPARQL absent, cas des Favoris actifs sauté")
+    finally:
+        starred.available = real
+        features.set_enabled("starred", was)
+    p.open(D)
+    yield Wait(5, until=lambda: not p.model.loading)
+
+
+@step
 def proprietes_cote_a_cote(win):
     """Propriétés pas modales, comme Nautilus 46 : celles d'un second élément s'ouvrent à côté
     (retour d'un utilisateur : comparer une archive et son original, comme dans Dolphin)."""

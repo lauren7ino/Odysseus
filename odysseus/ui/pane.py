@@ -565,8 +565,10 @@ class Pane(Gtk.Box):
             self._open_other(loc, push)
             return True
         if loc == starred.URI:
-            self._open_starred(push, select)
-            return True
+            if features.enabled("starred") and starred.available():
+                self._open_starred(push, select)
+                return True
+            loc = os.path.expanduser("~")       # saisi ou restauré, Favoris coupés ou sans moteur : une page vide
         if is_uri(loc):
             self._open_uri(loc, push, select)
             return True
